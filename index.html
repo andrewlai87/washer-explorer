@@ -75,12 +75,7 @@
 
     <div class="section">
       <div class="label">Region</div>
-      <select id="presetSel">
-        <option value="p1">Worksheet #1: y = 3x², y = 0, x = 3</option>
-        <option value="p2">Worksheet #2: y = √(4x) and y = 2x</option>
-        <option value="custom">Custom functions…</option>
-      </select>
-      <div id="customFns" style="display:none; margin-top:8px;">
+      <div id="customFns">
         <div class="row"><label>f(x)&nbsp;=</label><input type="text" id="fInput" value="sqrt(4*x)" spellcheck="false"></div>
         <div class="row"><label>g(x)&nbsp;=</label><input type="text" id="gInput" value="2*x" spellcheck="false"></div>
         <div class="row">
@@ -115,10 +110,10 @@
     <div class="section">
       <div class="label">Build the solid — step by step</div>
       <div class="btnrow">
-        <button class="stagebtn active" data-stage="0">① 2D region<small>just the area</small></button>
+        <button class="stagebtn" data-stage="0">① 2D region<small>just the area</small></button>
         <button class="stagebtn" data-stage="1">② One washer<small>slide it along</small></button>
         <button class="stagebtn" data-stage="2">③ Stack washers<small>Riemann sum</small></button>
-        <button class="stagebtn" data-stage="3">④ Full solid<small>sweep 360°</small></button>
+        <button class="stagebtn active" data-stage="3">④ Full solid<small>sweep 360°</small></button>
       </div>
 
       <div id="ctlWasher" style="display:none;">
@@ -129,7 +124,7 @@
         <div class="sliderlabel"><span>Number of washers</span><b id="cntVal">8</b></div>
         <input type="range" id="cntSlider" min="3" max="60" step="1" value="8">
       </div>
-      <div id="ctlSweep" style="display:none;">
+      <div id="ctlSweep">
         <div class="sliderlabel"><span>Sweep angle</span><b id="sweepVal">360°</b></div>
         <input type="range" id="sweepSlider" min="5" max="360" step="1" value="360">
         <div class="btnrow" style="margin-top:6px;">
@@ -138,6 +133,10 @@
         <div class="sliderlabel"><span>Solid opacity</span><b id="opVal">0.38</b></div>
         <input type="range" id="opSlider" min="0.10" max="0.85" step="0.01" value="0.38">
         <div class="checkrow"><input type="checkbox" id="ghostWasher" checked><label for="ghostWasher">show a sample washer inside</label></div>
+        <div id="ctlGhostPos" style="margin-top:6px;">
+          <div class="sliderlabel"><span>Sample washer position</span><b id="posVal2"></b></div>
+          <input type="range" id="posSlider2" min="0.02" max="0.98" step="0.002" value="0.4">
+        </div>
       </div>
     </div>
 
@@ -223,10 +222,10 @@ function compileFn(expr){
 
 // ================= state =================
 const state = {
-  fExpr:'3*x^2', gExpr:'0', a:0, b:3,
+  fExpr:'sqrt(4*x)', gExpr:'2*x', a:0, b:1,
   f:null, g:null,
   axis:{ orient:'h', c:0 },   // 'h': y=c  |  'v': x=c
-  stage:0,
+  stage:3,
   washerFrac:0.4,
   washerCount:8,
   sweepDeg:360,
@@ -236,10 +235,6 @@ const state = {
 };
 state.f = compileFn(state.fExpr);
 state.g = compileFn(state.gExpr);
-const PRESETS = {
-  p1:{ f:'3*x^2', g:'0', a:0, b:3 },
-  p2:{ f:'sqrt(4*x)', g:'2*x', a:0, b:1 }
-};
 
 // ================= region sampling =================
 let region = null;
@@ -648,9 +643,12 @@ function buildScene(){
     const geo = makeRevGeometry(profile.ts, profile.Rs, profile.rs.map(v=>Math.max(v,0)),
       placeFn(), th0, th0 + sweep, segs);
     meshes.push(createMesh(geo, C_INDIGO, state.solidOpacity, false, 2));
-    if(state.ghostWasher && state.sweepDeg > 350){
+    if(state.ghostWasher){
       const w = washerAt(state.washerFrac, span*0.03, 0.92, true);
       meshes.push(w.mesh);
+      buildGuides(w.t, w.R, w.r);
+      document.getElementById('posVal2').textContent =
+        (state.axis.orient === 'h' ? 'x = ' : 'y = ') + w.t.toFixed(2);
     }
     updateReadout(null);
   }
@@ -890,22 +888,6 @@ const $ = id => document.getElementById(id);
 const fnError = $('fnError');
 function showErr(msg){ fnError.textContent = '⚠ ' + msg; fnError.style.display = 'block'; }
 
-$('presetSel').addEventListener('change', e=>{
-  const v = e.target.value;
-  $('customFns').style.display = (v === 'custom') ? 'block' : 'none';
-  if(v !== 'custom'){
-    const p = PRESETS[v];
-    try{
-      state.f = compileFn(p.f); state.g = compileFn(p.g);
-      state.fExpr = p.f; state.gExpr = p.g; state.a = p.a; state.b = p.b;
-      fnError.style.display = 'none';
-      rebuildAll(true);
-    }catch(err){ showErr(err.message); }
-  } else {
-    $('fInput').value = state.fExpr; $('gInput').value = state.gExpr;
-    $('aInput').value = state.a; $('bInput').value = state.b;
-  }
-});
 $('applyBtn').addEventListener('click', ()=>{
   try{
     const f = compileFn($('fInput').value);
@@ -942,6 +924,9 @@ document.querySelectorAll('.stagebtn').forEach(btn=>{
     $('ctlWasher').style.display = (state.stage === 1) ? 'block' : 'none';
     $('ctlStack').style.display = (state.stage === 2) ? 'block' : 'none';
     $('ctlSweep').style.display = (state.stage === 3) ? 'block' : 'none';
+    // keep both washer-position sliders in sync with the shared state
+    $('posSlider').value = state.washerFrac;
+    $('posSlider2').value = state.washerFrac;
     setBanner();
     computeBounds();          // grid extent depends on the stage (2D vs 3D)
     buildOverlayData();
@@ -952,6 +937,12 @@ document.querySelectorAll('.stagebtn').forEach(btn=>{
 
 $('posSlider').addEventListener('input', e=>{
   state.washerFrac = parseFloat(e.target.value);
+  $('posSlider2').value = state.washerFrac;
+  buildScene();
+});
+$('posSlider2').addEventListener('input', e=>{
+  state.washerFrac = parseFloat(e.target.value);
+  $('posSlider').value = state.washerFrac;
   buildScene();
 });
 $('cntSlider').addEventListener('input', e=>{
@@ -971,7 +962,11 @@ $('opSlider').addEventListener('input', e=>{
   $('opVal').textContent = state.solidOpacity.toFixed(2);
   buildScene();
 });
-$('ghostWasher').addEventListener('change', e=>{ state.ghostWasher = e.target.checked; buildScene(); });
+$('ghostWasher').addEventListener('change', e=>{
+  state.ghostWasher = e.target.checked;
+  $('ctlGhostPos').style.display = state.ghostWasher ? 'block' : 'none';
+  buildScene();
+});
 $('camFront').addEventListener('click', ()=>goView('front'));
 $('cam3d').addEventListener('click', ()=>goView('3d'));
 $('camAxis').addEventListener('click', ()=>goView('axis'));
@@ -1022,7 +1017,7 @@ function tick(now){
 resize();
 rebuildAll(false);
 setBanner();
-goView('front', true);
+goView(state.stage === 0 ? 'front' : '3d', true);
 requestAnimationFrame(tick);
 </script>
 </body>
