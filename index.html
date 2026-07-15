@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Washer Method Explorer — Volume of Solids of Revolution</title>
+<style>
+  :root{
+    --panel-bg:#ffffff; --ink:#1e293b; --ink-soft:#64748b; --line:#e2e8f0;
+    --blue:#2563eb; --indigo:#6366f1; --orange:#f59e0b; --green:#059669;
+    --purple:#7c3aed; --red:#dc2626;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; overflow:hidden; font-family:'Segoe UI',system-ui,-apple-system,sans-serif; color:var(--ink);}
+  #app{display:flex; height:100%;}
+  #panel{
+    width:320px; min-width:320px; background:var(--panel-bg); border-right:1px solid var(--line);
+    overflow-y:auto; padding:16px 16px 40px; z-index:5;
+  }
+  #canvasWrap{flex:1; position:relative; background:#f5f7fa; overflow:hidden;}
+  canvas{display:block; position:absolute; top:0; left:0; touch-action:none;}
+  #ov{pointer-events:none;}
+  h1{font-size:17px; margin-bottom:2px;}
+  .sub{font-size:11.5px; color:var(--ink-soft); margin-bottom:14px; line-height:1.35;}
+  .section{margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--line);}
+  .section:last-child{border-bottom:none;}
+  .label{font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px;}
+  select,input[type=text],input[type=number]{
+    width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;
+    font-family:inherit; background:#fff; color:var(--ink);
+  }
+  select:focus,input:focus{outline:2px solid #bfdbfe; border-color:var(--blue);}
+  .row{display:flex; gap:6px; margin-bottom:6px; align-items:center;}
+  .row label{font-size:12.5px; white-space:nowrap; min-width:38px; color:var(--ink);}
+  .btnrow{display:flex; gap:5px; flex-wrap:wrap;}
+  button{
+    padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:var(--ink);
+    font-size:12.5px; font-family:inherit; cursor:pointer; transition:all .12s;
+  }
+  button:hover{background:#f1f5f9;}
+  button.active{background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600;}
+  button.stagebtn{flex:1 1 45%; text-align:left; padding:7px 9px; line-height:1.25;}
+  button.stagebtn small{display:block; font-weight:400; font-size:10.5px; opacity:.75;}
+  input[type=range]{width:100%; accent-color:var(--blue);}
+  .sliderlabel{display:flex; justify-content:space-between; font-size:11.5px; color:var(--ink-soft); margin:8px 0 2px;}
+  .sliderlabel b{color:var(--ink); font-variant-numeric:tabular-nums;}
+  #readout{
+    background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+    font-size:12.5px; line-height:1.7;
+  }
+  #readout .formula{font-family:Georgia,'Times New Roman',serif; font-size:14px; margin-bottom:6px; color:#0f172a;}
+  #readout .num{font-variant-numeric:tabular-nums;}
+  .swatch{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px;}
+  #fnError{color:var(--red); font-size:11.5px; margin-top:4px; display:none;}
+  #hint{font-size:11px; color:var(--ink-soft); line-height:1.5; margin-top:10px;}
+  #stageBanner{
+    position:absolute; top:12px; left:50%; transform:translateX(-50%);
+    background:rgba(255,255,255,.92); border:1px solid var(--line); border-radius:10px;
+    padding:8px 18px; font-size:13px; text-align:center; pointer-events:none; max-width:88%;
+    box-shadow:0 2px 10px rgba(15,23,42,.08); backdrop-filter:blur(3px); z-index:4;
+  }
+  #stageBanner b{font-size:14px;}
+  #stageBanner span{color:var(--ink-soft); font-size:12px;}
+  .checkrow{display:flex; align-items:center; gap:6px; font-size:12.5px; margin-top:8px;}
+  .checkrow input{accent-color:var(--blue);}
+  #applyBtn{width:100%; margin-top:4px; background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600;}
+  #applyBtn:hover{background:#1d4ed8;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="panel">
+    <h1>Washer Method Explorer</h1>
+    <div class="sub">Volume of a solid of revolution: start with the 2D region, slice one washer, stack them, then sweep the full solid. Drag to orbit &amp; peek inside the hole.</div>
+
+    <div class="section">
+      <div class="label">Region</div>
+      <select id="presetSel">
+        <option value="p1">Worksheet #1: y = 3x², y = 0, x = 3</option>
+        <option value="p2">Worksheet #2: y = √(4x) and y = 2x</option>
+        <option value="custom">Custom functions…</option>
+      </select>
+      <div id="customFns" style="display:none; margin-top:8px;">
+        <div class="row"><label>f(x)&nbsp;=</label><input type="text" id="fInput" value="sqrt(4*x)" spellcheck="false"></div>
+        <div class="row"><label>g(x)&nbsp;=</label><input type="text" id="gInput" value="2*x" spellcheck="false"></div>
+        <div class="row">
+          <label>x&nbsp;from</label><input type="number" id="aInput" value="0" step="any">
+          <label>to</label><input type="number" id="bInput" value="1" step="any">
+        </div>
+        <button id="applyBtn">Apply functions</button>
+        <div style="font-size:10.5px;color:var(--ink-soft);margin-top:5px;">Supports: + − * / ^ ( ) sqrt sin cos tan abs exp ln log pi e</div>
+      </div>
+      <div id="fnError"></div>
+    </div>
+
+    <div class="section">
+      <div class="label">Axis of revolution</div>
+      <div class="btnrow">
+        <button id="axX" class="active">x-axis</button>
+        <button id="axY">y-axis</button>
+        <button id="axC">custom line</button>
+      </div>
+      <div id="customAxis" style="display:none; margin-top:8px;">
+        <div class="row">
+          <select id="axOrient" style="width:110px;">
+            <option value="h">y =</option>
+            <option value="v">x =</option>
+          </select>
+          <input type="number" id="axVal" value="2" step="any">
+          <button id="axApply">Set</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="label">Build the solid — step by step</div>
+      <div class="btnrow">
+        <button class="stagebtn active" data-stage="0">① 2D region<small>just the area</small></button>
+        <button class="stagebtn" data-stage="1">② One washer<small>slide it along</small></button>
+        <button class="stagebtn" data-stage="2">③ Stack washers<small>Riemann sum</small></button>
+        <button class="stagebtn" data-stage="3">④ Full solid<small>sweep 360°</small></button>
+      </div>
+
+      <div id="ctlWasher" style="display:none;">
+        <div class="sliderlabel"><span>Washer position</span><b id="posVal"></b></div>
+        <input type="range" id="posSlider" min="0.02" max="0.98" step="0.002" value="0.4">
+      </div>
+      <div id="ctlStack" style="display:none;">
+        <div class="sliderlabel"><span>Number of washers</span><b id="cntVal">8</b></div>
+        <input type="range" id="cntSlider" min="3" max="60" step="1" value="8">
+      </div>
+      <div id="ctlSweep" style="display:none;">
+        <div class="sliderlabel"><span>Sweep angle</span><b id="sweepVal">360°</b></div>
+        <input type="range" id="sweepSlider" min="5" max="360" step="1" value="360">
+        <div class="btnrow" style="margin-top:6px;">
+          <button id="sweepPlay">▶ Animate the revolution</button>
+        </div>
+        <div class="sliderlabel"><span>Solid opacity</span><b id="opVal">0.38</b></div>
+        <input type="range" id="opSlider" min="0.10" max="0.85" step="0.01" value="0.38">
+        <div class="checkrow"><input type="checkbox" id="ghostWasher" checked><label for="ghostWasher">show a sample washer inside</label></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="label">Measurements</div>
+      <div id="readout"></div>
+    </div>
+
+    <div class="section">
+      <div class="label">Camera</div>
+      <div class="btnrow">
+        <button id="camFront">Front (2D)</button>
+        <button id="cam3d">3D view</button>
+        <button id="camAxis">Look down axis</button>
+      </div>
+      <div id="hint">🖱 <b>Drag</b> to orbit · <b>scroll</b> to zoom · <b>right-drag / shift-drag</b> to pan. Look down the axis to check whether the solid is hollow.</div>
+    </div>
+  </div>
+
+  <div id="canvasWrap">
+    <canvas id="gl"></canvas>
+    <canvas id="ov"></canvas>
+    <div id="stageBanner"><b>① The 2D region</b><br><span>This shaded area will be revolved around the red dashed axis.</span></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   Washer Method Explorer — fully self-contained (no libraries)
+   Custom WebGL renderer + 2D overlay for lines & labels.
+   ============================================================ */
+
+// ================= math: 4x4 matrices (column-major) =================
+function mat4Perspective(fovy, aspect, near, far){
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([
+    f/aspect,0,0,0,  0,f,0,0,  0,0,(far+near)*nf,-1,  0,0,2*far*near*nf,0 ]);
+}
+function mat4LookAt(eye, c, up){
+  let zx=eye[0]-c[0], zy=eye[1]-c[1], zz=eye[2]-c[2];
+  let zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
+  let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+  let xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
+  const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  return new Float32Array([
+    xx,yx,zx,0,  xy,yy,zy,0,  xz,yz,zz,0,
+    -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+    -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+    -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1 ]);
+}
+function mat4Mul(a, b){
+  const o = new Float32Array(16);
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+    let s=0; for(let k=0;k<4;k++) s += a[k*4+j]*b[i*4+k];
+    o[i*4+j]=s;
+  }
+  return o;
+}
+
+// ================= safe expression compiler =================
+function compileFn(expr){
+  const cleaned = expr.trim().toLowerCase();
+  if(!cleaned) throw new Error('Empty expression');
+  const tokenOK = /^(\s|[0-9.]|x|[+\-*/^(),]|asin|acos|atan|sin|cos|tan|sqrt|abs|exp|ln|log|min|max|pi|e)+$/;
+  if(!tokenOK.test(cleaned)) throw new Error('Unsupported symbol in "' + expr + '"');
+  let js = cleaned
+    .replace(/\b(asin|acos|atan|sin|cos|tan|sqrt|abs|exp|min|max)\b/g, 'Math.$1')
+    .replace(/\bln\b/g, 'Math.log')
+    .replace(/\blog\b/g, 'Math.log10')
+    .replace(/\bpi\b/g, 'Math.PI')
+    .replace(/\be\b/g, 'Math.E')
+    .replace(/\^/g, '**');
+  let fn;
+  try { fn = new Function('x', '"use strict"; return (' + js + ');'); }
+  catch(err){ throw new Error('Cannot parse "' + expr + '"'); }
+  if(typeof fn(1) !== 'number') throw new Error('"' + expr + '" is not a number-valued function');
+  let ok = false;
+  for(const t of [0.3, 0.5, 0.7, 1.2, 2.4]) if(isFinite(fn(t))){ ok = true; break; }
+  if(!ok) throw new Error('"' + expr + '" is not finite on the interval');
+  return fn;
+}
+
+// ================= state =================
+const state = {
+  fExpr:'3*x^2', gExpr:'0', a:0, b:3,
+  f:null, g:null,
+  axis:{ orient:'h', c:0 },   // 'h': y=c  |  'v': x=c
+  stage:0,
+  washerFrac:0.4,
+  washerCount:8,
+  sweepDeg:360,
+  solidOpacity:0.38,
+  ghostWasher:true,
+  sweepAnimating:false
+};
+state.f = compileFn(state.fExpr);
+state.g = compileFn(state.gExpr);
+const PRESETS = {
+  p1:{ f:'3*x^2', g:'0', a:0, b:3 },
+  p2:{ f:'sqrt(4*x)', g:'2*x', a:0, b:1 }
+};
+
+// ================= region sampling =================
+let region = null;
+function sampleRegion(){
+  const N = 480, xs = [], yLow = [], yHigh = [];
+  let yMin = Infinity, yMax = -Infinity, prevL = 0, prevH = 0;
+  for(let i = 0; i <= N; i++){
+    const x = state.a + (state.b - state.a) * i / N;
+    let fv = state.f(x), gv = state.g(x);
+    if(!isFinite(fv)) fv = prevH;
+    if(!isFinite(gv)) gv = prevL;
+    const lo = Math.min(fv, gv), hi = Math.max(fv, gv);
+    xs.push(x); yLow.push(lo); yHigh.push(hi);
+    prevL = lo; prevH = hi;
+    if(lo < yMin) yMin = lo;
+    if(hi > yMax) yMax = hi;
+  }
+  region = { xs, yLow, yHigh, yMin, yMax };
+}
+
+// ================= washer profile along the axis =================
+let profile = null;
+function interp(xs, ys, x){
+  const n = xs.length;
+  if(x <= xs[0]) return ys[0];
+  if(x >= xs[n-1]) return ys[n-1];
+  let lo = 0, hi = n - 1;
+  while(hi - lo > 1){ const m = (lo + hi) >> 1; (xs[m] <= x) ? lo = m : hi = m; }
+  const w = (x - xs[lo]) / (xs[hi] - xs[lo] || 1);
+  return ys[lo] + w * (ys[hi] - ys[lo]);
+}
+function computeProfile(){
+  const NP = 240, ts = [], Rs = [], rs = [];
+  const c = state.axis.c;
+  if(state.axis.orient === 'h'){
+    for(let i = 0; i <= NP; i++){
+      const t = state.a + (state.b - state.a) * i / NP;
+      const lo = interp(region.xs, region.yLow, t);
+      const hi = interp(region.xs, region.yHigh, t);
+      let R, r;
+      if(c >= lo && c <= hi){ r = 0; R = Math.max(c - lo, hi - c); }
+      else { const d1 = Math.abs(lo - c), d2 = Math.abs(hi - c); r = Math.min(d1, d2); R = Math.max(d1, d2); }
+      ts.push(t); Rs.push(R); rs.push(r);
+    }
+  } else {
+    const y0 = region.yMin, y1 = region.yMax;
+    for(let i = 0; i <= NP; i++){
+      const t = y0 + (y1 - y0) * i / NP;
+      let xmin = Infinity, xmax = -Infinity;
+      for(let k = 0; k < region.xs.length; k++){
+        if(t >= region.yLow[k] - 1e-9 && t <= region.yHigh[k] + 1e-9){
+          if(region.xs[k] < xmin) xmin = region.xs[k];
+          if(region.xs[k] > xmax) xmax = region.xs[k];
+        }
+      }
+      let R = 0, r = 0;
+      if(xmin <= xmax){
+        if(c >= xmin && c <= xmax){ r = 0; R = Math.max(c - xmin, xmax - c); }
+        else { const d1 = Math.abs(xmin - c), d2 = Math.abs(xmax - c); r = Math.min(d1, d2); R = Math.max(d1, d2); }
+      }
+      ts.push(t); Rs.push(R); rs.push(r);
+    }
+  }
+  profile = { ts, Rs, rs };
+}
+function profileAt(t){
+  return { R: interp(profile.ts, profile.Rs, t), r: interp(profile.ts, profile.rs, t) };
+}
+function exactVolume(){
+  let V = 0;
+  for(let i = 0; i < profile.ts.length - 1; i++){
+    const dA = Math.PI * ((profile.Rs[i]**2 - profile.rs[i]**2) + (profile.Rs[i+1]**2 - profile.rs[i+1]**2)) / 2;
+    V += dA * (profile.ts[i+1] - profile.ts[i]);
+  }
+  return V;
+}
+function tRange(){ return { t0: profile.ts[0], t1: profile.ts[profile.ts.length-1] }; }
+
+// local (t,u,v) -> world [x,y,z]
+function placeFn(){
+  const c = state.axis.c;
+  if(state.axis.orient === 'h') return (t,u,v,o,p)=>{ o[p]=t; o[p+1]=c+u; o[p+2]=v; };
+  return (t,u,v,o,p)=>{ o[p]=c+u; o[p+1]=t; o[p+2]=v; };
+}
+
+// ================= revolution geometry =================
+function makeRevGeometry(ts, Rs, rs, place, theta0, theta1, thetaSegs){
+  const n = ts.length, m = thetaSegs + 1;
+  const fullTurn = Math.abs((theta1 - theta0) - Math.PI*2) < 1e-6;
+  const pos = [], idx = [];
+  const tmp = [0,0,0];
+  function emitRing(i, arr){
+    const base = pos.length / 3;
+    for(let j = 0; j < m; j++){
+      const th = theta0 + (theta1 - theta0) * j / thetaSegs;
+      place(ts[i], arr[i]*Math.cos(th), arr[i]*Math.sin(th), tmp, 0);
+      pos.push(tmp[0], tmp[1], tmp[2]);
+    }
+    return base;
+  }
+  // smooth outer & inner surfaces
+  const outerBase = [], innerBase = [];
+  for(let i = 0; i < n; i++) outerBase.push(emitRing(i, Rs));
+  for(let i = 0; i < n; i++) innerBase.push(emitRing(i, rs));
+  for(let i = 0; i < n - 1; i++){
+    for(let j = 0; j < thetaSegs; j++){
+      let a = outerBase[i]+j, b = a+1, c = outerBase[i+1]+j, d = c+1;
+      idx.push(a, c, b, b, c, d);
+      a = innerBase[i]+j; b = a+1; c = innerBase[i+1]+j; d = c+1;
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  // end caps — duplicated vertices so faces shade flat & clean
+  for(const i of [0, n-1]){
+    const ob = emitRing(i, Rs), ib = emitRing(i, rs);
+    for(let j = 0; j < thetaSegs; j++)
+      idx.push(ob+j, ob+j+1, ib+j, ob+j+1, ib+j+1, ib+j);
+  }
+  // flat side faces of a partial sweep — duplicated vertices
+  if(!fullTurn){
+    for(const jj of [0, thetaSegs]){
+      const th = theta0 + (theta1 - theta0) * jj / thetaSegs;
+      const co = Math.cos(th), si = Math.sin(th);
+      const base = pos.length / 3;
+      for(let i = 0; i < n; i++){
+        place(ts[i], Rs[i]*co, Rs[i]*si, tmp, 0); pos.push(tmp[0], tmp[1], tmp[2]);
+        place(ts[i], rs[i]*co, rs[i]*si, tmp, 0); pos.push(tmp[0], tmp[1], tmp[2]);
+      }
+      for(let i = 0; i < n - 1; i++){
+        const o0 = base + i*2, i0 = o0+1, o1 = o0+2, i1 = o0+3;
+        idx.push(o0, i0, o1, o1, i0, i1);
+      }
+    }
+  }
+  return { pos: new Float32Array(pos), idx };
+}
+
+// ================= WebGL renderer =================
+const wrap = document.getElementById('canvasWrap');
+const glCanvas = document.getElementById('gl');
+const ovCanvas = document.getElementById('ov');
+const gl = glCanvas.getContext('webgl', { antialias:true, alpha:false })
+        || glCanvas.getContext('experimental-webgl', { antialias:true, alpha:false });
+const ctx = ovCanvas.getContext('2d');
+
+const VS = `
+attribute vec3 aPos; attribute vec3 aNrm;
+uniform mat4 uVP;
+varying vec3 vN;
+void main(){ vN = aNrm; gl_Position = uVP * vec4(aPos, 1.0); }`;
+const FS = `
+precision mediump float;
+uniform vec3 uColor; uniform float uOpacity;
+varying vec3 vN;
+void main(){
+  vec3 N = normalize(vN);
+  float d1 = abs(dot(N, normalize(vec3(0.45, 0.62, 0.72))));
+  float d2 = abs(dot(N, normalize(vec3(-0.5, -0.25, -0.55))));
+  float shade = 0.52 + 0.40*d1 + 0.14*d2;
+  gl_FragColor = vec4(uColor * shade, uOpacity);
+}`;
+function makeShader(type, src){
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, makeShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, makeShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const loc = {
+  aPos: gl.getAttribLocation(prog, 'aPos'),
+  aNrm: gl.getAttribLocation(prog, 'aNrm'),
+  uVP: gl.getUniformLocation(prog, 'uVP'),
+  uColor: gl.getUniformLocation(prog, 'uColor'),
+  uOpacity: gl.getUniformLocation(prog, 'uOpacity')
+};
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+gl.disable(gl.CULL_FACE);
+gl.clearColor(0.961, 0.969, 0.980, 1);
+
+function computeNormals(pos, idx){
+  const nrm = new Float32Array(pos.length);
+  for(let i = 0; i < idx.length; i += 3){
+    const a = idx[i]*3, b = idx[i+1]*3, c = idx[i+2]*3;
+    const ux = pos[b]-pos[a], uy = pos[b+1]-pos[a+1], uz = pos[b+2]-pos[a+2];
+    const vx = pos[c]-pos[a], vy = pos[c+1]-pos[a+1], vz = pos[c+2]-pos[a+2];
+    const nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+    nrm[a] += nx; nrm[a+1] += ny; nrm[a+2] += nz;
+    nrm[b] += nx; nrm[b+1] += ny; nrm[b+2] += nz;
+    nrm[c] += nx; nrm[c+1] += ny; nrm[c+2] += nz;
+  }
+  for(let i = 0; i < nrm.length; i += 3){
+    const l = Math.hypot(nrm[i], nrm[i+1], nrm[i+2]) || 1;
+    nrm[i] /= l; nrm[i+1] /= l; nrm[i+2] /= l;
+  }
+  return nrm;
+}
+function createMesh(geo, color, opacity, depthWrite, order){
+  const nrm = computeNormals(geo.pos, geo.idx);
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, geo.pos, gl.STATIC_DRAW);
+  const nbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nbo);
+  gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.STATIC_DRAW);
+  const ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(geo.idx), gl.STATIC_DRAW);
+  return { vbo, nbo, ibo, count: geo.idx.length, color, opacity, depthWrite, order };
+}
+function disposeMesh(m){
+  gl.deleteBuffer(m.vbo); gl.deleteBuffer(m.nbo); gl.deleteBuffer(m.ibo);
+}
+let meshes = [];   // rebuilt on state change
+function clearMeshes(){ meshes.forEach(disposeMesh); meshes = []; }
+
+let vpMat = null;
+function drawGL(){
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(loc.uVP, false, vpMat);
+  const list = meshes.slice().sort((a,b)=>a.order-b.order);
+  for(const m of list){
+    gl.depthMask(!!m.depthWrite);
+    gl.uniform3fv(loc.uColor, m.color);
+    gl.uniform1f(loc.uOpacity, m.opacity);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
+    gl.enableVertexAttribArray(loc.aPos);
+    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.nbo);
+    gl.enableVertexAttribArray(loc.aNrm);
+    gl.vertexAttribPointer(loc.aNrm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
+    gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+  }
+  gl.depthMask(true);
+}
+
+// ================= bounds, grid, overlay data =================
+let gb = null;
+function computeBounds(){
+  let x0 = Math.min(state.a, state.b), x1 = Math.max(state.a, state.b);
+  let y0 = region.yMin, y1 = region.yMax;
+  const c = state.axis.c;
+  let maxR = 0;
+  for(const R of profile.Rs) if(R > maxR) maxR = R;
+  // include the mirrored extent of the solid only once 3D content exists
+  if(state.stage > 0){
+    if(state.axis.orient === 'h'){ y0 = Math.min(y0, c - maxR); y1 = Math.max(y1, c + maxR); }
+    else { x0 = Math.min(x0, c - maxR); x1 = Math.max(x1, c + maxR); }
+  } else {
+    if(state.axis.orient === 'h'){ y0 = Math.min(y0, c); y1 = Math.max(y1, c); }
+    else { x0 = Math.min(x0, c); x1 = Math.max(x1, c); }
+  }
+  x0 = Math.min(x0, 0); x1 = Math.max(x1, 0);
+  y0 = Math.min(y0, 0); y1 = Math.max(y1, 0);
+  const padX = (x1 - x0) * 0.10 + 1e-6, padY = (y1 - y0) * 0.10 + 1e-6;
+  x0 -= padX; x1 += padX; y0 -= padY; y1 += padY;
+  gb = { x0, x1, y0, y1, cx:(x0+x1)/2, cy:(y0+y1)/2, size:Math.max(x1-x0, y1-y0), maxR };
+}
+function niceStep(range){
+  const raw = range / 7;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for(const m of [1, 2, 5, 10]) if(p * m >= raw) return p * m;
+  return p * 10;
+}
+function fmtTick(v){
+  const r = Math.round(v*1000)/1000;
+  return (Math.abs(r - Math.round(r)) < 1e-9) ? String(Math.round(r)) : String(r);
+}
+function axisName(){
+  const c = state.axis.c;
+  if(state.axis.orient === 'h') return c === 0 ? 'x-axis' : ('y = ' + fmtTick(c));
+  return c === 0 ? 'y-axis' : ('x = ' + fmtTick(c));
+}
+
+// overlay scene description (world-space; projected every frame)
+let ov = null;
+function buildOverlayData(){
+  const { x0, x1, y0, y1 } = gb;
+  const step = niceStep(Math.max(x1-x0, y1-y0));
+  const grid = [], ticks = [];
+  for(let x = Math.ceil(x0/step)*step; x <= x1 + 1e-9; x += step){
+    if(Math.abs(x) > step*0.01){
+      grid.push([[x,y0,0],[x,y1,0]]);
+      ticks.push({ p:[x, 0, 0], text: fmtTick(x), dy: 14, dx: 0 });
+    }
+  }
+  for(let y = Math.ceil(y0/step)*step; y <= y1 + 1e-9; y += step){
+    if(Math.abs(y) > step*0.01){
+      grid.push([[x0,y,0],[x1,y,0]]);
+      ticks.push({ p:[0, y, 0], text: fmtTick(y), dy: 0, dx: -14 });
+    }
+  }
+  const axes = [ [[x0,0,0],[x1,0,0]], [[0,y0,0],[0,y1,0]] ];
+  const axisLabels = [
+    { p:[x1,0,0], text:'x', dx:10, dy:-8 },
+    { p:[0,y1,0], text:'y', dx:-12, dy:-4 }
+  ];
+  // region curves
+  const fPts = [], gPts = [];
+  for(let i = 0; i < region.xs.length; i += 2){
+    let fv = state.f(region.xs[i]), gv = state.g(region.xs[i]);
+    if(!isFinite(fv)) fv = region.yHigh[i];
+    if(!isFinite(gv)) gv = region.yLow[i];
+    fPts.push([region.xs[i], fv, 0]);
+    gPts.push([region.xs[i], gv, 0]);
+  }
+  const sides = [];
+  for(const i of [0, region.xs.length - 1]){
+    if(Math.abs(region.yHigh[i] - region.yLow[i]) > gb.size*0.002)
+      sides.push([[region.xs[i], region.yLow[i], 0], [region.xs[i], region.yHigh[i], 0]]);
+  }
+  // revolution axis
+  const c = state.axis.c;
+  let revAxis, revLabel;
+  if(state.axis.orient === 'h'){
+    revAxis = [[x0, c, 0], [x1, c, 0]];
+    revLabel = { p:[x1, c, 0], text: axisName(), dx:-30, dy:-12 };
+  } else {
+    revAxis = [[c, y0, 0], [c, y1, 0]];
+    revLabel = { p:[c, y1, 0], text: axisName(), dx:34, dy:10 };
+  }
+  ov = { grid, ticks, axes, axisLabels, fPts, gPts, sides, revAxis, revLabel, guides:null };
+}
+
+// ================= scene meshes per stage =================
+const C_REGION = [0.231, 0.510, 0.965];   // #3b82f6
+const C_ORANGE = [0.961, 0.620, 0.043];   // #f59e0b
+const C_INDIGO = [0.388, 0.400, 0.945];   // #6366f1
+
+function regionGeo(){
+  // strip between yLow and yHigh at z=0
+  const xs = region.xs, n = xs.length;
+  const pos = new Float32Array(n * 2 * 3);
+  for(let i = 0; i < n; i++){
+    pos[i*6]   = xs[i]; pos[i*6+1] = region.yLow[i];  pos[i*6+2] = 0;
+    pos[i*6+3] = xs[i]; pos[i*6+4] = region.yHigh[i]; pos[i*6+5] = 0;
+  }
+  const idx = [];
+  for(let i = 0; i < n - 1; i++){
+    const a = i*2, b = a+1, c = a+2, d = a+3;
+    idx.push(a, b, c, b, d, c);
+  }
+  return { pos, idx };
+}
+function washerAt(frac, thick, opacity, depthWrite, thetaSegs){
+  const { t0, t1 } = tRange();
+  const t = t0 + (t1 - t0) * frac;
+  const { R, r } = profileAt(t);
+  const geo = makeRevGeometry([t - thick/2, t + thick/2], [R, R], [Math.max(r,0), Math.max(r,0)],
+    placeFn(), 0, Math.PI*2, thetaSegs || 72);
+  return { mesh: createMesh(geo, C_ORANGE, opacity, depthWrite, 3), t, R, r };
+}
+function regionSideSign(){
+  let side = 0;
+  if(state.axis.orient === 'h'){
+    for(let i = 0; i < region.xs.length; i += 16)
+      side += (region.yLow[i] + region.yHigh[i]) / 2 - state.axis.c;
+  } else {
+    for(let i = 0; i < region.xs.length; i += 16)
+      side += region.xs[i] - state.axis.c;
+  }
+  return side < 0 ? -1 : 1;
+}
+
+function buildScene(){
+  clearMeshes();
+  ov.guides = null;
+  meshes.push(createMesh(regionGeo(), C_REGION, 0.32, false, 1));
+  const { t0, t1 } = tRange();
+  const span = t1 - t0;
+
+  if(state.stage === 1){
+    const w = washerAt(state.washerFrac, span*0.035, 0.9, true);
+    meshes.push(w.mesh);
+    buildGuides(w.t, w.R, w.r);
+    updateReadout(w);
+    document.getElementById('posVal').textContent =
+      (state.axis.orient === 'h' ? 'x = ' : 'y = ') + w.t.toFixed(2);
+  }
+  else if(state.stage === 2){
+    const n = state.washerCount, dt = span / n;
+    let sum = 0;
+    for(let i = 0; i < n; i++){
+      const t = t0 + span * (i + 0.5) / n;
+      const { R, r } = profileAt(t);
+      sum += Math.PI * (R*R - r*r) * dt;
+      const geo = makeRevGeometry(
+        [t - dt/2 + dt*0.05, t + dt/2 - dt*0.05], [R, R], [Math.max(r,0), Math.max(r,0)],
+        placeFn(), 0, Math.PI*2, 56);
+      meshes.push(createMesh(geo, C_ORANGE, 0.82, true, 3));
+    }
+    updateReadout(null, sum);
+  }
+  else if(state.stage === 3){
+    const sweep = state.sweepDeg * Math.PI / 180;
+    const th0 = regionSideSign() < 0 ? Math.PI : 0;
+    const segs = Math.max(12, Math.round(96 * state.sweepDeg / 360));
+    const geo = makeRevGeometry(profile.ts, profile.Rs, profile.rs.map(v=>Math.max(v,0)),
+      placeFn(), th0, th0 + sweep, segs);
+    meshes.push(createMesh(geo, C_INDIGO, state.solidOpacity, false, 2));
+    if(state.ghostWasher && state.sweepDeg > 350){
+      const w = washerAt(state.washerFrac, span*0.03, 0.92, true);
+      meshes.push(w.mesh);
+    }
+    updateReadout(null);
+  }
+  else updateReadout(null);
+}
+
+function buildGuides(t, R, r){
+  const c = state.axis.c;
+  let axisPt, farPt, nearPt, rZero;
+  if(state.axis.orient === 'h'){
+    const lo = interp(region.xs, region.yLow, t), hi = interp(region.xs, region.yHigh, t);
+    const far = (Math.abs(hi - c) >= Math.abs(lo - c)) ? hi : lo;
+    const near = (far === hi) ? lo : hi;
+    rZero = (c >= Math.min(lo,hi) && c <= Math.max(lo,hi));
+    axisPt = [t, c, 0]; farPt = [t, far, 0]; nearPt = [t, rZero ? c : near, 0];
+  } else {
+    let xmin = Infinity, xmax = -Infinity;
+    for(let k = 0; k < region.xs.length; k++){
+      if(t >= region.yLow[k] - 1e-9 && t <= region.yHigh[k] + 1e-9){
+        if(region.xs[k] < xmin) xmin = region.xs[k];
+        if(region.xs[k] > xmax) xmax = region.xs[k];
+      }
+    }
+    if(xmin > xmax){ xmin = xmax = c; }
+    const far = (Math.abs(xmax - c) >= Math.abs(xmin - c)) ? xmax : xmin;
+    const near = (far === xmax) ? xmin : xmax;
+    rZero = (c >= xmin && c <= xmax);
+    axisPt = [c, t, 0]; farPt = [far, t, 0]; nearPt = [rZero ? c : near, t, 0];
+  }
+  ov.guides = { axisPt, farPt, nearPt, hasInner: (!rZero && r > gb.size*0.004) };
+}
+
+// ================= readout panel =================
+const readoutEl = document.getElementById('readout');
+function fmt(v, d){ return Number(v).toLocaleString('en-US', { maximumFractionDigits:(d==null?3:d) }); }
+function updateReadout(w, riemann){
+  const V = exactVolume();
+  const varName = state.axis.orient === 'h' ? 'x' : 'y';
+  const { t0, t1 } = tRange();
+  let html = '<div class="formula">V = π ∫<sub>' + fmtTick(t0) + '</sub><sup>' + fmtTick(t1) + '</sup> [ R(' + varName + ')² − r(' + varName + ')² ] d' + varName + '</div>';
+  html += '<div>Axis: <b style="color:var(--red)">' + axisName() + '</b></div>';
+  if(w){
+    html += '<div><span class="swatch" style="background:#059669"></span>outer R = <b class="num">' + fmt(w.R) + '</b>'
+          + ' &nbsp;<span class="swatch" style="background:#7c3aed"></span>inner r = <b class="num">' + fmt(w.r) + '</b></div>';
+    const A = Math.PI * (w.R*w.R - w.r*w.r);
+    html += '<div>washer face area = π(R² − r²) = <b class="num">' + fmt(A) + '</b></div>';
+    html += '<div style="color:var(--ink-soft);font-size:11.5px;">' + (w.r < 1e-9 ? 'r = 0 here → this slice is a solid <b>disk</b>.' : 'r &gt; 0 → a <b>washer</b> (hole in the middle).') + '</div>';
+  }
+  if(riemann != null){
+    html += '<div>Riemann sum (' + state.washerCount + ' washers) ≈ <b class="num">' + fmt(riemann) + '</b></div>';
+    html += '<div style="color:var(--ink-soft);font-size:11.5px;">add more washers → the sum approaches the integral</div>';
+  }
+  html += '<div style="margin-top:4px;">Volume V ≈ <b class="num" style="font-size:14px;">' + fmt(V) + '</b>'
+        + ' <span style="color:var(--ink-soft)">(= ' + fmt(V/Math.PI) + ' π)</span></div>';
+  readoutEl.innerHTML = html;
+}
+
+// ================= camera & orbit controls =================
+const cam = { theta: Math.PI/2, phi: Math.PI/2, radius: 10, target: [0,0,0] };
+const camGoal = { active:false, t:0 };
+function fitRadius(){
+  const extent = state.stage > 0 ? Math.max(gb.size/2, gb.maxR) : gb.size/2;
+  return extent / Math.tan(21 * Math.PI/180) * 1.22;
+}
+function goView(name, instant){
+  const r = fitRadius();
+  const tgt = [gb.cx, gb.cy, 0];
+  let th = Math.PI/2, ph = Math.PI/2;
+  if(name === '3d'){ th = Math.PI/2 - 0.62; ph = Math.PI/2 - 0.38; }
+  else if(name === 'axis'){
+    if(state.axis.orient === 'h'){ th = 0.05; ph = Math.PI/2 - 0.03; }
+    else { th = Math.PI/2; ph = 0.05; }
+  }
+  if(instant){
+    cam.theta = th; cam.phi = ph; cam.radius = r; cam.target = tgt.slice();
+    camGoal.active = false; return;
+  }
+  camGoal.theta = th; camGoal.phi = ph; camGoal.radius = r; camGoal.target = tgt.slice();
+  camGoal.from = { theta:cam.theta, phi:cam.phi, radius:cam.radius, target:cam.target.slice() };
+  camGoal.active = true; camGoal.t = 0;
+}
+function camEye(){
+  const sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
+  return [
+    cam.target[0] + cam.radius * sp * Math.cos(cam.theta),
+    cam.target[1] + cam.radius * cp,
+    cam.target[2] + cam.radius * sp * Math.sin(cam.theta)];
+}
+function updateVP(){
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const proj = mat4Perspective(42 * Math.PI/180, w / h, cam.radius * 0.01, cam.radius * 60);
+  const view = mat4LookAt(camEye(), cam.target, [0,1,0]);
+  vpMat = mat4Mul(proj, view);
+}
+function proj2d(p){
+  const m = vpMat;
+  const w = m[3]*p[0] + m[7]*p[1] + m[11]*p[2] + m[15];
+  if(w < 1e-6) return null;
+  const x = (m[0]*p[0] + m[4]*p[1] + m[8]*p[2] + m[12]) / w;
+  const y = (m[1]*p[0] + m[5]*p[1] + m[9]*p[2] + m[13]) / w;
+  return [(x*0.5 + 0.5) * wrap.clientWidth, (1 - (y*0.5 + 0.5)) * wrap.clientHeight];
+}
+
+let dragging = false, panning = false, px = 0, py = 0, pinchDist = 0;
+glCanvas.addEventListener('pointerdown', e=>{
+  dragging = true; panning = (e.button === 2 || e.shiftKey);
+  px = e.clientX; py = e.clientY;
+  glCanvas.setPointerCapture(e.pointerId);
+  camGoal.active = false;
+});
+glCanvas.addEventListener('pointermove', e=>{
+  if(!dragging) return;
+  const dx = e.clientX - px, dy = e.clientY - py;
+  px = e.clientX; py = e.clientY;
+  if(panning){
+    const s = cam.radius * 0.0011;
+    const eye = camEye();
+    let fx = cam.target[0]-eye[0], fy = cam.target[1]-eye[1], fz = cam.target[2]-eye[2];
+    const fl = Math.hypot(fx,fy,fz)||1; fx/=fl; fy/=fl; fz/=fl;
+    // right = forward x up(0,1,0)
+    let rx = -fz, ry = 0, rz = fx;
+    const rl = Math.hypot(rx,ry,rz)||1; rx/=rl; rz/=rl;
+    // upv = right x forward
+    const ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
+    cam.target[0] += -dx*s*rx + dy*s*ux;
+    cam.target[1] += -dx*s*ry + dy*s*uy;
+    cam.target[2] += -dx*s*rz + dy*s*uz;
+  } else {
+    cam.theta += dx * 0.0052;
+    cam.phi = Math.min(Math.PI - 0.04, Math.max(0.04, cam.phi - dy * 0.0052));
+  }
+});
+glCanvas.addEventListener('pointerup', ()=>{ dragging = false; });
+glCanvas.addEventListener('contextmenu', e=>e.preventDefault());
+glCanvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  camGoal.active = false;
+  cam.radius = Math.min(fitRadius()*8, Math.max(gb.size*0.06, cam.radius * Math.exp(e.deltaY * 0.001)));
+}, { passive:false });
+glCanvas.addEventListener('touchstart', e=>{
+  if(e.touches.length === 2)
+    pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+}, { passive:true });
+glCanvas.addEventListener('touchmove', e=>{
+  if(e.touches.length === 2){
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if(pinchDist > 0)
+      cam.radius = Math.min(fitRadius()*8, Math.max(gb.size*0.06, cam.radius * pinchDist / d));
+    pinchDist = d;
+  }
+}, { passive:true });
+
+// ================= 2D overlay drawing =================
+function line2(p0, p1, color, width, dash){
+  const a = proj2d(p0), b = proj2d(p1);
+  if(!a || !b) return;
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  ctx.setLineDash([]);
+}
+function poly2(pts, color, width){
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath();
+  let started = false;
+  for(const p of pts){
+    const s = proj2d(p);
+    if(!s){ started = false; continue; }
+    if(!started){ ctx.moveTo(s[0], s[1]); started = true; }
+    else ctx.lineTo(s[0], s[1]);
+  }
+  ctx.stroke();
+}
+function text2(spec, font, color, align){
+  const s = proj2d(spec.p);
+  if(!s) return;
+  ctx.font = font; ctx.fillStyle = color;
+  ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(spec.text, s[0] + (spec.dx || 0), s[1] + (spec.dy || 0));
+}
+function drawOverlay(){
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  for(const seg of ov.grid) line2(seg[0], seg[1], '#e4e9f0', 1);
+  for(const seg of ov.axes) line2(seg[0], seg[1], '#94a3b8', 1.4);
+  for(const t of ov.ticks) text2(t, '11px "Segoe UI", sans-serif', '#94a3b8');
+  for(const t of ov.axisLabels) text2(t, 'italic 15px Georgia, serif', '#475569');
+  poly2(ov.fPts, '#1d4ed8', 2.2);
+  poly2(ov.gPts, '#059669', 2.2);
+  for(const seg of ov.sides) line2(seg[0], seg[1], '#64748b', 1.6);
+  line2(ov.revAxis[0], ov.revAxis[1], '#dc2626', 2, [8, 5]);
+  text2(ov.revLabel, 'bold 13px "Segoe UI", sans-serif', '#dc2626');
+  if(ov.guides){
+    const g = ov.guides;
+    line2(g.axisPt, g.farPt, '#059669', 2.5);
+    const midR = [(g.axisPt[0]+g.farPt[0])/2, (g.axisPt[1]+g.farPt[1])/2, 0];
+    text2({ p: midR, text:'R', dx:(state.axis.orient==='h'? 12:0), dy:(state.axis.orient==='h'? 0:-12) },
+      'italic bold 17px Georgia, serif', '#059669');
+    if(g.hasInner){
+      line2(g.axisPt, g.nearPt, '#7c3aed', 2.5);
+      const midr = [(g.axisPt[0]+g.nearPt[0])/2, (g.axisPt[1]+g.nearPt[1])/2, 0];
+      text2({ p: midr, text:'r', dx:(state.axis.orient==='h'? -12:0), dy:(state.axis.orient==='h'? 0:12) },
+        'italic bold 17px Georgia, serif', '#7c3aed');
+    }
+    const s = proj2d(g.axisPt);
+    if(s){
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(s[0], s[1], 4, 0, Math.PI*2); ctx.fill();
+    }
+  }
+}
+
+// ================= banner =================
+const banner = document.getElementById('stageBanner');
+const BANNERS = [
+  ['① The 2D region', 'This shaded area will be revolved around the red dashed axis.'],
+  ['② One representative washer', 'A thin slice, revolved around the axis, becomes a washer — its face is perpendicular to the axis. Slide it along, and orbit to see it in 3D.'],
+  ['③ Stacking washers', 'Approximating the solid with n washers — a Riemann sum. More washers → better approximation.'],
+  ['④ The solid of revolution', 'The limit: infinitely many, infinitely thin washers. Orbit around and look down the axis to see if it’s hollow.']
+];
+function setBanner(){
+  banner.innerHTML = '<b>' + BANNERS[state.stage][0] + '</b><br><span>' + BANNERS[state.stage][1] + '</span>';
+}
+
+// ================= rebuild pipeline =================
+function rebuildAll(fitCam){
+  sampleRegion();
+  computeProfile();
+  computeBounds();
+  buildOverlayData();
+  buildScene();
+  if(fitCam) goView(state.stage === 0 ? 'front' : '3d');
+}
+
+// ================= UI wiring =================
+const $ = id => document.getElementById(id);
+const fnError = $('fnError');
+function showErr(msg){ fnError.textContent = '⚠ ' + msg; fnError.style.display = 'block'; }
+
+$('presetSel').addEventListener('change', e=>{
+  const v = e.target.value;
+  $('customFns').style.display = (v === 'custom') ? 'block' : 'none';
+  if(v !== 'custom'){
+    const p = PRESETS[v];
+    try{
+      state.f = compileFn(p.f); state.g = compileFn(p.g);
+      state.fExpr = p.f; state.gExpr = p.g; state.a = p.a; state.b = p.b;
+      fnError.style.display = 'none';
+      rebuildAll(true);
+    }catch(err){ showErr(err.message); }
+  } else {
+    $('fInput').value = state.fExpr; $('gInput').value = state.gExpr;
+    $('aInput').value = state.a; $('bInput').value = state.b;
+  }
+});
+$('applyBtn').addEventListener('click', ()=>{
+  try{
+    const f = compileFn($('fInput').value);
+    const g = compileFn($('gInput').value);
+    const a = parseFloat($('aInput').value), b = parseFloat($('bInput').value);
+    if(!isFinite(a) || !isFinite(b) || a >= b) throw new Error('Need bounds with a < b');
+    state.f = f; state.g = g;
+    state.fExpr = $('fInput').value; state.gExpr = $('gInput').value;
+    state.a = a; state.b = b;
+    fnError.style.display = 'none';
+    rebuildAll(true);
+  }catch(err){ showErr(err.message); }
+});
+
+function setAxisButtons(which){
+  for(const [id, k] of [['axX','x'],['axY','y'],['axC','c']])
+    $(id).classList.toggle('active', k === which);
+  $('customAxis').style.display = (which === 'c') ? 'block' : 'none';
+}
+$('axX').addEventListener('click', ()=>{ state.axis = { orient:'h', c:0 }; setAxisButtons('x'); rebuildAll(true); });
+$('axY').addEventListener('click', ()=>{ state.axis = { orient:'v', c:0 }; setAxisButtons('y'); rebuildAll(true); });
+$('axC').addEventListener('click', ()=>{ setAxisButtons('c'); });
+$('axApply').addEventListener('click', ()=>{
+  const v = parseFloat($('axVal').value);
+  if(!isFinite(v)) return;
+  state.axis = { orient: $('axOrient').value, c: v };
+  rebuildAll(true);
+});
+
+document.querySelectorAll('.stagebtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    state.stage = parseInt(btn.dataset.stage);
+    document.querySelectorAll('.stagebtn').forEach(b=>b.classList.toggle('active', b === btn));
+    $('ctlWasher').style.display = (state.stage === 1) ? 'block' : 'none';
+    $('ctlStack').style.display = (state.stage === 2) ? 'block' : 'none';
+    $('ctlSweep').style.display = (state.stage === 3) ? 'block' : 'none';
+    setBanner();
+    computeBounds();          // grid extent depends on the stage (2D vs 3D)
+    buildOverlayData();
+    buildScene();
+    goView(state.stage === 0 ? 'front' : '3d');
+  });
+});
+
+$('posSlider').addEventListener('input', e=>{
+  state.washerFrac = parseFloat(e.target.value);
+  buildScene();
+});
+$('cntSlider').addEventListener('input', e=>{
+  state.washerCount = parseInt(e.target.value);
+  $('cntVal').textContent = state.washerCount;
+  buildScene();
+});
+$('sweepSlider').addEventListener('input', e=>{
+  state.sweepDeg = parseInt(e.target.value);
+  state.sweepAnimating = false;
+  $('sweepVal').textContent = state.sweepDeg + '°';
+  buildScene();
+});
+$('sweepPlay').addEventListener('click', ()=>{ state.sweepDeg = 5; state.sweepAnimating = true; });
+$('opSlider').addEventListener('input', e=>{
+  state.solidOpacity = parseFloat(e.target.value);
+  $('opVal').textContent = state.solidOpacity.toFixed(2);
+  buildScene();
+});
+$('ghostWasher').addEventListener('change', e=>{ state.ghostWasher = e.target.checked; buildScene(); });
+$('camFront').addEventListener('click', ()=>goView('front'));
+$('cam3d').addEventListener('click', ()=>goView('3d'));
+$('camAxis').addEventListener('click', ()=>goView('axis'));
+
+// ================= resize & main loop =================
+function resize(){
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  glCanvas.width = w * dpr; glCanvas.height = h * dpr;
+  glCanvas.style.width = w + 'px'; glCanvas.style.height = h + 'px';
+  ovCanvas.width = w * dpr; ovCanvas.height = h * dpr;
+  ovCanvas.style.width = w + 'px'; ovCanvas.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+let lastTime = 0;
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+  lastTime = now;
+  if(camGoal.active){
+    camGoal.t = Math.min(1, camGoal.t + dt / 0.85);
+    const e = 1 - Math.pow(1 - camGoal.t, 3);
+    const f = camGoal.from;
+    cam.theta = f.theta + (camGoal.theta - f.theta) * e;
+    cam.phi = f.phi + (camGoal.phi - f.phi) * e;
+    cam.radius = f.radius + (camGoal.radius - f.radius) * e;
+    cam.target = [
+      f.target[0] + (camGoal.target[0] - f.target[0]) * e,
+      f.target[1] + (camGoal.target[1] - f.target[1]) * e,
+      f.target[2] + (camGoal.target[2] - f.target[2]) * e ];
+    if(camGoal.t >= 1) camGoal.active = false;
+  }
+  if(state.sweepAnimating && state.stage === 3){
+    state.sweepDeg = Math.min(360, state.sweepDeg + dt * 110);
+    $('sweepSlider').value = Math.round(state.sweepDeg);
+    $('sweepVal').textContent = Math.round(state.sweepDeg) + '°';
+    buildScene();
+    if(state.sweepDeg >= 360) state.sweepAnimating = false;
+  }
+  updateVP();
+  drawGL();
+  drawOverlay();
+}
+
+// ================= init =================
+resize();
+rebuildAll(false);
+setBanner();
+goView('front', true);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
